@@ -26,7 +26,7 @@ class DatabaseConnection {
       await this.handleDisconnection();
     });
 
-    process.on("SIGNTERM", this.handleAppTermination.bind(this));
+    process.on("SIGTERM", this.handleAppTermination.bind(this));
   }
 
   async connect() {
@@ -46,15 +46,15 @@ class DatabaseConnection {
         family: 4, // Use IPv4
       };
 
-      if (process.env.NODE_ENV === "production") {
+      if (process.env.NODE_ENV === "development") {
         mongoose.set("debug", true);
       }
 
       await mongoose.connect(process.env.MONGO_URI, connectionOptions);
       this.retryCount = 0; // Reset retry count on successful connection
     } catch (error) {
-        console.error("Error connecting to MongoDB:", error);
-        await this.handleConnectionError(error);
+      console.error("Error connecting to MongoDB:", error);
+      await this.handleConnectionError(error);
     }
   }
 
@@ -64,44 +64,39 @@ class DatabaseConnection {
       console.log(
         `Retrying MongoDB connection (${this.retryCount}/${MAX_RETRIES})...`,
       );
-      await new Promise((resolve) =>
-        setTimeout(() => {
-          resolve;
-        }, RETRY_INTERVAL),
-      );
+      await new Promise((resolve) => setTimeout(resolve, RETRY_INTERVAL));
       return this.connect();
-    }
-    else {
-        console.error("Max retries reached. Could not connect to MongoDB.");
-        process.exit(1); // Exit the process if max retries reached
+    } else {
+      console.error("Max retries reached. Could not connect to MongoDB.");
+      process.exit(1); // Exit the process if max retries reached
     }
   }
 
   async handleDisconnection() {
-    if(!this.isConnected) {
-        console.log("MongoDB is disconnected. Attempting to reconnect...");
-        await this.connect();
+    if (!this.isConnected) {
+      console.log("MongoDB is disconnected. Attempting to reconnect...");
+      await this.connect();
     }
   }
 
   async handleAppTermination() {
     try {
-        await mongoose.connection.close();
-        console.log("MongoDB connection closed due to app termination");
-        process.exit(0);
+      await mongoose.connection.close();
+      console.log("MongoDB connection closed due to app termination");
+      process.exit(0);
     } catch (error) {
-        console.error("Error closing MongoDB connection:", error);
-        process.exit(1);
+      console.error("Error closing MongoDB connection:", error);
+      process.exit(1);
     }
   }
 
   getConnectionStatus() {
     return {
-        isConnected: this.isConnected,
-        readyState: mongoose.connection.readyState,
-        host: mongoose.connection.host,
-        name: mongoose.connection.name
-    }
+      isConnected: this.isConnected,
+      readyState: mongoose.connection.readyState,
+      host: mongoose.connection.host,
+      name: mongoose.connection.name,
+    };
   }
 }
 
